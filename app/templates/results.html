@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block title %}Sim Results - AI Interviewer{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+    <!-- Main Header -->
+    <div class="glass-card rounded-2xl p-6 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-gray-800">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-extrabold text-white">Interview Performance Reports</h1>
+            <p class="text-sm text-gray-400 mt-1">Detailed scores, technical readiness assessment, and customized learning recommendations.</p>
+        </div>
+        <a href="/dashboard" class="bg-gray-950 hover:bg-gray-900 border border-gray-800 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition-all">
+            <i class="fa-solid fa-arrow-left mr-2"></i> Return to Dashboard
+        </a>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loader" class="text-center py-20">
+        <i class="fa-solid fa-spinner animate-spin text-4xl text-blue-500 mb-3"></i>
+        <p class="text-gray-400">Compiling answers and calculating final scorecard...</p>
+    </div>
+
+    <!-- Report View (Hidden initially) -->
+    <div id="reportView" class="hidden space-y-8">
+        <!-- Grid of Scores and Overview -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Score Card -->
+            <div class="glass-card rounded-2xl p-6 border border-gray-800 flex flex-col items-center justify-center text-center">
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">Overall Score</p>
+                <div class="w-36 h-36 rounded-full border-4 border-blue-500/20 flex items-center justify-center relative mb-4">
+                    <div class="w-32 h-32 rounded-full border-4 border-blue-500 flex items-center justify-center neon-glow-primary">
+                        <span id="scoreOverall" class="text-4xl font-extrabold text-white">0.0</span>
+                    </div>
+                </div>
+                <div class="w-full space-y-3 pt-4 border-t border-gray-900 text-left">
+                    <div>
+                        <div class="flex justify-between text-xs text-gray-400 font-semibold mb-1">
+                            <span>Technical Knowledge</span>
+                            <span id="scoreTechVal">0/10</span>
+                        </div>
+                        <div class="w-full bg-gray-900 h-2 rounded-full"><div id="barTech" class="bg-blue-500 h-2 rounded-full" style="width: 0%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs text-gray-400 font-semibold mb-1">
+                            <span>Coding Proficiency</span>
+                            <span id="scoreCodingVal">0/10</span>
+                        </div>
+                        <div class="w-full bg-gray-900 h-2 rounded-full"><div id="barCoding" class="bg-purple-500 h-2 rounded-full" style="width: 0%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs text-gray-400 font-semibold mb-1">
+                            <span>Communication Skills</span>
+                            <span id="scoreCommVal">0/10</span>
+                        </div>
+                        <div class="w-full bg-gray-900 h-2 rounded-full"><div id="barComm" class="bg-green-500 h-2 rounded-full" style="width: 0%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs text-gray-400 font-semibold mb-1">
+                            <span>HR & Culture fit</span>
+                            <span id="scoreHRVal">0/10</span>
+                        </div>
+                        <div class="w-full bg-gray-900 h-2 rounded-full"><div id="barHR" class="bg-yellow-500 h-2 rounded-full" style="width: 0%"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Candidate Profile Review -->
+            <div class="lg:col-span-2 glass-card rounded-2xl p-6 border border-gray-800 space-y-6">
+                <div>
+                    <h2 class="text-lg font-bold text-white mb-2"><i class="fa-solid fa-graduation-cap text-purple-500 mr-2"></i> Performance Review Summary</h2>
+                    <p id="candSummary" class="text-sm text-gray-300 leading-relaxed"></p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 bg-green-950/20 border border-green-900/40 rounded-xl">
+                        <p class="text-xs font-bold text-green-400 uppercase tracking-wider mb-2"><i class="fa-solid fa-circle-check mr-1"></i> Key Strengths</p>
+                        <ul id="candStrengths" class="list-disc pl-4 space-y-1.5 text-xs text-gray-300"></ul>
+                    </div>
+                    <div class="p-4 bg-yellow-950/20 border border-yellow-900/40 rounded-xl">
+                        <p class="text-xs font-bold text-yellow-400 uppercase tracking-wider mb-2"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Areas for Improvement</p>
+                        <ul id="candImprovement" class="list-disc pl-4 space-y-1.5 text-xs text-gray-300"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Learning Path Recommendations -->
+        <div class="glass-card rounded-2xl p-6 border border-gray-800">
+            <h2 class="text-lg font-bold text-white mb-4"><i class="fa-solid fa-route text-blue-500 mr-2"></i> Recommended Learning Path</h2>
+            <div id="learningPath" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+
+        <!-- Session Question-by-Question Transcript Breakdown -->
+        <div class="glass-card rounded-2xl p-6 border border-gray-800">
+            <h2 class="text-lg font-bold text-white mb-6"><i class="fa-solid fa-list-check text-green-500 mr-2"></i> Question-by-Question Scorecard</h2>
+            <div id="questionsBreakdown" class="space-y-6">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = '/login';
+            return;
+        }
+
+        const pathParts = window.location.pathname.split('/');
+        // Format: /interview/{id}/results
+        const interviewId = pathParts[pathParts.length - 2];
+
+        generateAndLoadReports(interviewId);
+    });
+
+    async function generateAndLoadReports(interviewId) {
+        const token = localStorage.getItem('access_token');
+        const loader = document.getElementById('loader');
+        const reportView = document.getElementById('reportView');
+
+        try {
+            // 1. Trigger reports generation
+            const genRes = await fetch(`/api/reports/${interviewId}/generate`, {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+
+            if (genRes.ok) {
+                // 2. Fetch candidate report details
+                const candRes = await fetch(`/api/reports/${interviewId}/candidate`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (candRes.ok) {
+                    const data = await candRes.json();
+                    renderScorecard(data.scores);
+                    renderCandidateFeedback(data.candidate_report);
+                }
+
+                // 3. Fetch questions detail logs
+                const questionsRes = await fetch(`/api/interviews/${interviewId}/questions`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (questionsRes.ok) {
+                    const qData = await questionsRes.json();
+                    renderQuestionsBreakdown(qData);
+                }
+
+                loader.classList.add('hidden');
+                reportView.classList.remove('hidden');
+            } else {
+                loader.innerHTML = `<p class="text-red-400">Failed to calculate scorecard reports.</p>`;
+            }
+        } catch (e) {
+            console.error(e);
+            loader.innerHTML = `<p class="text-red-400">Exception occurred compiling reports.</p>`;
+        }
+    }
+
+    function renderScorecard(scores) {
+        document.getElementById('scoreOverall').innerText = scores.overall;
+        
+        document.getElementById('scoreTechVal').innerText = `${scores.technical}/10`;
+        document.getElementById('barTech').style.width = `${scores.technical * 10}%`;
+
+        document.getElementById('scoreCodingVal').innerText = `${scores.coding}/10`;
+        document.getElementById('barCoding').style.width = `${scores.coding * 10}%`;
+
+        document.getElementById('scoreCommVal').innerText = `${scores.communication}/10`;
+        document.getElementById('barComm').style.width = `${scores.communication * 10}%`;
+
+        document.getElementById('scoreHRVal').innerText = `${scores.hr}/10`;
+        document.getElementById('barHR').style.width = `${scores.hr * 10}%`;
+    }
+
+    function renderCandidateFeedback(report) {
+        document.getElementById('candSummary').innerText = report.overall_feedback;
+        
+        const strengths = document.getElementById('candStrengths');
+        strengths.innerHTML = report.strengths.map(s => `<li>${s}</li>`).join('');
+
+        const improvements = document.getElementById('candImprovement');
+        improvements.innerHTML = report.improvement_areas.map(i => `<li>${i}</li>`).join('');
+
+        const pathPanel = document.getElementById('learningPath');
+        if (report.recommended_learning_path && report.recommended_learning_path.length > 0) {
+            pathPanel.innerHTML = report.recommended_learning_path.map((item, idx) => `
+                <div class="p-4 bg-gray-900/60 border border-gray-800 rounded-xl relative overflow-hidden">
+                    <span class="absolute right-3 top-3 text-2xl font-extrabold text-blue-500/10">0${idx+1}</span>
+                    <h4 class="text-sm font-bold text-white mb-1">${item.topic || 'Skill Expansion'}</h4>
+                    <p class="text-xs text-gray-400">${item.suggestion || item}</p>
+                </div>
+            `).join('');
+        } else {
+            pathPanel.innerHTML = `<p class="text-xs text-gray-500 col-span-3 text-center">No specific recommendations needed.</p>`;
+        }
+    }
+
+    function renderQuestionsBreakdown(questions) {
+        const panel = document.getElementById('questionsBreakdown');
+        // Filter out non-answered questions if any
+        const answered = questions.filter(q => q.candidate_answer);
+
+        panel.innerHTML = answered.map((q, idx) => `
+            <div class="p-5 bg-gray-900/30 border border-gray-800 rounded-2xl space-y-4">
+                <div class="flex justify-between items-start gap-4">
+                    <div>
+                        <span class="text-[9px] font-bold bg-blue-950/60 text-blue-400 border border-blue-900/50 px-2 py-0.5 rounded uppercase tracking-wider">${q.round_type}</span>
+                        <h3 class="text-sm font-bold text-white mt-1.5">Q${idx+1}: ${q.question_text}</h3>
+                    </div>
+                    <span class="text-xs font-extrabold bg-blue-950 border border-blue-900 text-blue-400 px-3 py-1 rounded">${q.score}/10</span>
+                </div>
+                <div>
+                    <p class="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Candidate Response</p>
+                    <p class="text-xs text-gray-300 mt-1 italic">${q.candidate_answer}</p>
+                </div>
+                <div class="p-4 bg-gray-950/40 rounded-xl border border-gray-900">
+                    <p class="text-[10px] text-blue-400 font-bold uppercase tracking-wider"><i class="fa-solid fa-robot mr-1"></i> AI Evaluator Comments</p>
+                    <p class="text-xs text-gray-400 mt-1.5 leading-relaxed">${q.evaluator_feedback}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,616 @@
+{% extends "base.html" %}
+
+{% block title %}Sim Room - AI Interviewer{% endblock %}
+
+{% block extra_head %}
+<!-- Monaco Editor Loader -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
+<style>
+    /* Premium glow effects */
+    .mic-btn-active {
+        background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%);
+        box-shadow: 0 0 25px rgba(239, 68, 68, 0.8);
+        animation: pulse-ring 1.5s cubic-bezier(0.215, 0.610, 0.355, 1) infinite;
+    }
+    @keyframes pulse-ring {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+        70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .waveform-bar {
+        transition: height 0.1s ease;
+    }
+    /* Pause overlay */
+    .paused-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(6px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 50;
+        gap: 1rem;
+    }
+    .paused-overlay .pause-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: rgba(59, 130, 246, 0.2);
+        border: 2px solid rgba(59, 130, 246, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    /* Processing indicator */
+    .processing-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.15);
+        border: 1px solid rgba(59, 130, 246, 0.3);
+        font-size: 12px;
+        color: #93c5fd;
+    }
+    .processing-indicator .dot {
+        width: 6px; height: 6px; border-radius: 50%;
+        background: #60a5fa;
+        animation: blink 1.4s infinite both;
+    }
+    .processing-indicator .dot:nth-child(2) { animation-delay: 0.2s; }
+    .processing-indicator .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink {
+        0%, 80%, 100% { opacity: 0.3; }
+        40% { opacity: 1; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-grow flex flex-col md:flex-row h-[calc(100vh-4rem)] overflow-hidden relative">
+    <!-- Left Panel: Interview Chat / Control Room -->
+    <div id="leftPanel" class="w-full md:w-1/2 flex flex-col border-r border-gray-900 bg-gray-950/20 relative">
+        <!-- Status Bar -->
+        <div class="p-4 border-b border-gray-900 bg-gray-950/60 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" id="statusDot"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-300" id="currentRoundName">Introduction</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-xs text-gray-500" id="progressIndicator">
+                    Round 1 of 5
+                </div>
+                <button id="finishBtn" onclick="finishInterview()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-red-900 border border-red-700 text-red-300 hover:text-white hover:border-red-500/50 transition-all" title="Finish Interview">
+                    <i class="fa-solid fa-flag-checkered"></i>
+                    <span>Finish Interview</span>
+                </button>
+                <!-- Pause/Resume Button -->
+                <button id="pauseBtn" onclick="togglePause()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-900 border border-gray-700 text-gray-300 hover:text-yellow-400 hover:border-yellow-500/50 transition-all" title="Pause / Resume Interview">
+                    <i class="fa-solid fa-pause" id="pauseIcon"></i>
+                    <span id="pauseLabel">Pause</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat History Window -->
+        <div id="chatHistory" class="flex-grow p-6 overflow-y-auto space-y-4 custom-scrollbar">
+            <!-- System Welcome -->
+            <div class="flex gap-3 max-w-[85%]">
+                <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-robot text-white text-xs"></i>
+                </div>
+                <div class="p-4 bg-gray-900/60 border border-gray-800 rounded-2xl rounded-tl-none">
+                    <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">AI Interviewer</p>
+                    <p class="text-sm text-gray-200" id="welcomeText">Initialising secure WebSocket session... Please allow microphone permissions.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pause Overlay (hidden by default) -->
+        <div id="pauseOverlay" class="paused-overlay hidden">
+            <div class="pause-icon">
+                <i class="fa-solid fa-pause text-blue-400 text-2xl"></i>
+            </div>
+            <p class="text-white text-lg font-semibold">Interview Paused</p>
+            <p class="text-gray-400 text-sm max-w-xs text-center">Take a moment. Click Resume when you're ready to continue.</p>
+            <button onclick="togglePause()" class="mt-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm rounded-xl transition-colors shadow-lg shadow-blue-600/30">
+                <i class="fa-solid fa-play mr-1.5"></i> Resume Interview
+            </button>
+        </div>
+
+        <!-- Control / Microphone Dock -->
+        <div class="p-6 border-t border-gray-900 bg-gray-950/40 space-y-4">
+            <!-- Recording Waveform Simulation -->
+            <div id="recordingWaveform" class="h-10 flex items-center justify-center gap-1 hidden">
+                <div class="w-1 bg-red-500 h-2 rounded-full waveform-bar"></div>
+                <div class="w-1 bg-red-500 h-5 rounded-full waveform-bar"></div>
+                <div class="w-1 bg-red-500 h-8 rounded-full waveform-bar"></div>
+                <div class="w-1 bg-red-500 h-4 rounded-full waveform-bar"></div>
+                <div class="w-1 bg-red-500 h-2 rounded-full waveform-bar"></div>
+            </div>
+
+            <!-- Processing indicator -->
+            <div id="processingIndicator" class="flex justify-center hidden">
+                <div class="processing-indicator">
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <span>Processing your response...</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-4">
+                <!-- Text alternative response -->
+                <div class="flex-grow relative">
+                    <input type="text" id="textResponse" onkeypress="handleTextSubmit(event)" class="w-full pl-4 pr-10 py-3.5 bg-gray-900 border border-gray-800 rounded-xl focus:border-blue-500 focus:outline-none text-sm text-white" placeholder="Type your answer here instead...">
+                    <button onclick="submitTextResponse()" class="absolute right-3 top-3.5 text-gray-500 hover:text-blue-400 transition-colors"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+
+                <!-- Voice Recording Button -->
+                <button id="micBtn" onclick="toggleRecording()" class="w-12 h-12 rounded-xl bg-gray-900 border border-gray-800 flex items-center justify-center text-gray-400 hover:text-white transition-all shrink-0">
+                    <i class="fa-solid fa-microphone text-lg" id="micIcon"></i>
+                </button>
+            </div>
+            <p class="text-[10px] text-center text-gray-600 font-medium">Use the microphone button to practice verbal answers (STT/TTS workflow).</p>
+        </div>
+    </div>
+
+    <!-- Right Panel: Coding Editor Sandbox (dynamic display) -->
+    <div id="rightPanel" class="w-full md:w-1/2 flex flex-col bg-gray-950">
+        <!-- Editor Header -->
+        <div class="p-4 border-b border-gray-900 bg-gray-950/80 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <h3 class="text-sm font-bold text-white"><i class="fa-solid fa-code text-blue-400 mr-1.5"></i> Sandbox IDE</h3>
+                <select id="languageSelect" onchange="changeEditorLanguage()" class="bg-gray-900 border border-gray-800 text-xs text-gray-300 rounded px-2.5 py-1 focus:outline-none">
+                    <option value="python">Python 3.12</option>
+                    <option value="javascript">JavaScript (NodeJS)</option>
+                </select>
+            </div>
+            <button onclick="submitCodeSolution()" id="btnSubmitCode" class="text-xs bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold px-4 py-1.5 rounded-lg transition-all shadow-md">
+                <i class="fa-solid fa-play mr-1.5"></i> Run Submissions
+            </button>
+        </div>
+
+        <!-- Monaco Editor Mount Container -->
+        <div id="editorContainer" class="flex-grow w-full"></div>
+
+        <!-- Sandbox Output Logs -->
+        <div id="sandboxConsole" class="h-40 border-t border-gray-900 bg-gray-950 p-4 font-mono text-xs overflow-y-auto space-y-2 custom-scrollbar">
+            <p class="text-gray-500">// Execution logs and unit test outputs will display here...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let editor = null;
+    let ws = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let isPaused = false;
+    let currentInterviewId = null;
+    let currentQuestionId = null;
+    let activeCodingQuestionId = null;
+    let roundsConfig = [];
+
+    // Default starter codes
+    const starterCodes = {
+        python: "def two_sum(nums, target):\n    # Write your solution here\n    pass\n",
+        javascript: "function twoSum(nums, target) {\n    // Write your solution here\n    return [];\n}\nmodule.exports = { twoSum };\n"
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const pathParts = window.location.pathname.split('/');
+        currentInterviewId = pathParts[pathParts.length - 1];
+
+        // Initialize Monaco Editor
+        require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs' } });
+        require(['vs/editor/editor.main'], () => {
+            editor = monaco.editor.create(document.getElementById('editorContainer'), {
+                value: starterCodes.python,
+                language: 'python',
+                theme: 'vs-dark',
+                automaticLayout: true,
+                minimap: { enabled: false },
+                fontSize: 13
+            });
+        });
+
+        // Initialize WebSocket Session
+        initWebSocket();
+    });
+
+    function initWebSocket() {
+        const token = localStorage.getItem('access_token');
+        const loc = window.location;
+        const wsProtocol = loc.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${wsProtocol}//${loc.host}/api/websocket/interview/${currentInterviewId}?token=${token}`;
+
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+            // Signal server to start
+            ws.send(JSON.stringify({ type: 'start' }));
+            // Trigger API start call to load first question
+            triggerStartCall();
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === "question") {
+                // Hide processing indicator
+                document.getElementById('processingIndicator').classList.add('hidden');
+
+                // Show the server-side transcript if present (voice recognition result)
+                if (data.transcript && data.transcript !== "[Verbal response processing...]") {
+                    // Update the last "processing" message with actual transcript
+                    const chat = document.getElementById('chatHistory');
+                    const processingMsgs = chat.querySelectorAll('[data-processing="true"]');
+                    if (processingMsgs.length > 0) {
+                        const lastProcessing = processingMsgs[processingMsgs.length - 1];
+                        lastProcessing.querySelector('.msg-text').innerText = data.transcript;
+                        lastProcessing.removeAttribute('data-processing');
+                    }
+                }
+
+                appendChatMessage("assistant", data.text);
+                updateSessionState(data.round_type, data.is_completed);
+
+                // If speech synthesis audio is returned, play it
+                if (data.audio) {
+                    playAudioResponse(data.audio);
+                }
+            } else if (data.type === "error") {
+                document.getElementById('processingIndicator').classList.add('hidden');
+                appendChatMessage("system", data.message);
+            }
+        };
+
+        ws.onclose = () => {
+            console.log("WebSocket disconnected.");
+        };
+    }
+
+    async function triggerStartCall() {
+        const token = localStorage.getItem('access_token');
+        try {
+            const res = await fetch(`/api/interviews/${currentInterviewId}/start`, {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                document.getElementById('welcomeText').innerText = data.welcome_message;
+                appendChatMessage("assistant", data.first_question);
+                roundsConfig = data.rounds_config || [];
+                updateSessionState(data.round_type, false);
+
+                // Play welcome audio if provided
+                if (data.first_question_audio) {
+                    playAudioResponse(data.first_question_audio);
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function finishInterview() {
+        const token = localStorage.getItem('access_token');
+        const finishBtn = document.getElementById('finishBtn');
+        finishBtn.disabled = true;
+        finishBtn.classList.add('opacity-70', 'cursor-not-allowed');
+        finishBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Finishing...';
+
+        try {
+            const res = await fetch(`/api/reports/${currentInterviewId}/generate`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (res.ok) {
+                window.location.href = `/interview/${currentInterviewId}/results`;
+                return;
+            }
+
+            const errorBody = await res.json().catch(() => ({}));
+            const message = errorBody.detail || 'Unable to finish interview right now. Please try again.';
+            appendChatMessage('system', message);
+        } catch (err) {
+            console.error(err);
+            appendChatMessage('system', 'Network error while trying to finish the interview.');
+        } finally {
+            finishBtn.disabled = false;
+            finishBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+            finishBtn.innerHTML = '<i class="fa-solid fa-flag-checkered"></i> Finish Interview';
+        }
+    }
+
+    function appendChatMessage(sender, text, isProcessing = false) {
+        const chat = document.getElementById('chatHistory');
+        const isAI = sender === "assistant";
+        const isSystem = sender === "system";
+        const icon = isAI ? "fa-robot" : "fa-user";
+        const senderName = isAI ? "AI Interviewer" : (isSystem ? "System" : "Candidate");
+        const cardBg = isAI ? "bg-gray-900/60 border border-gray-800" : (isSystem ? "bg-red-950/20 border border-red-900/40" : "bg-blue-950/20 border border-blue-900/40 ml-auto");
+        const alignment = isAI || isSystem ? "" : "justify-end ml-auto";
+
+        const processingAttr = isProcessing ? 'data-processing="true"' : '';
+
+        const msgHtml = `
+            <div class="flex gap-3 max-w-[85%] ${alignment}" ${processingAttr}>
+                ${isAI ? `<div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid ${icon} text-white text-xs"></i></div>` : ''}
+                <div class="p-4 rounded-2xl ${cardBg} ${isAI ? 'rounded-tl-none' : 'rounded-tr-none'}">
+                    <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">${senderName}</p>
+                    <p class="text-sm text-gray-200 msg-text">${text}</p>
+                </div>
+                ${!isAI && !isSystem ? `<div class="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center shrink-0"><i class="fa-solid ${icon} text-white text-xs"></i></div>` : ''}
+            </div>
+        `;
+        chat.insertAdjacentHTML('beforeend', msgHtml);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function updateSessionState(roundType, isCompleted) {
+        if (isCompleted) {
+            alert('Interview Round complete! Redirecting to report analysis dashboard.');
+            window.location.href = `/interview/${currentInterviewId}/results`;
+            return;
+        }
+
+        const roundNameEl = document.getElementById('currentRoundName');
+        const progressIndicatorEl = document.getElementById('progressIndicator');
+        const panelRight = document.getElementById('rightPanel');
+
+        const formattedRound = roundType.charAt(0).toUpperCase() + roundType.slice(1);
+        roundNameEl.innerText = formattedRound;
+
+        if (roundsConfig && roundsConfig.length > 0) {
+            const idx = roundsConfig.indexOf(roundType);
+            if (idx !== -1) {
+                progressIndicatorEl.innerText = `Round ${idx + 1} of ${roundsConfig.length}`;
+            }
+        }
+
+        // Display sandbox only in CODING round
+        if (roundType === "coding") {
+            panelRight.classList.remove('opacity-25', 'pointer-events-none');
+            // Mock load coding question logic
+            loadCodingRoundDetails();
+        } else {
+            panelRight.classList.add('opacity-25', 'pointer-events-none');
+        }
+    }
+
+    // ====== PAUSE / RESUME ======
+    function togglePause() {
+        isPaused = !isPaused;
+        const overlay = document.getElementById('pauseOverlay');
+        const btn = document.getElementById('pauseBtn');
+        const icon = document.getElementById('pauseIcon');
+        const label = document.getElementById('pauseLabel');
+        const dot = document.getElementById('statusDot');
+
+        if (isPaused) {
+            overlay.classList.remove('hidden');
+            icon.className = "fa-solid fa-play";
+            label.innerText = "Resume";
+            btn.classList.add('text-yellow-400', 'border-yellow-500/50');
+            dot.classList.remove('bg-blue-500', 'animate-pulse');
+            dot.classList.add('bg-yellow-500');
+            // Stop any playing audio
+            document.querySelectorAll('audio').forEach(a => a.pause());
+        } else {
+            overlay.classList.add('hidden');
+            icon.className = "fa-solid fa-pause";
+            label.innerText = "Pause";
+            btn.classList.remove('text-yellow-400', 'border-yellow-500/50');
+            dot.classList.remove('bg-yellow-500');
+            dot.classList.add('bg-blue-500', 'animate-pulse');
+        }
+    }
+
+    async function loadCodingRoundDetails() {
+        // Find the coding challenge matching difficulty
+        const token = localStorage.getItem('access_token');
+        try {
+            const res = await fetch('/api/coding/questions', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) {
+                const questions = await res.json();
+                if (questions.length > 0) {
+                    // pick first question
+                    const q = questions[0];
+                    activeCodingQuestionId = q.id;
+                    document.getElementById('sandboxConsole').innerHTML = `
+                        <p class="text-blue-400 font-bold">// Coding Challenge: ${q.title}</p>
+                        <p class="text-gray-300 mt-1">${q.description}</p>
+                    `;
+                    if (editor && q.starter_code) {
+                        editor.setValue(q.starter_code.python || starterCodes.python);
+                    }
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    function changeEditorLanguage() {
+        const lang = document.getElementById('languageSelect').value;
+        if (editor) {
+            monaco.editor.setModelLanguage(editor.getModel(), lang);
+            editor.setValue(starterCodes[lang] || "");
+        }
+    }
+
+    async function submitCodeSolution() {
+        if (!activeCodingQuestionId) return;
+
+        const token = localStorage.getItem('access_token');
+        const lang = document.getElementById('languageSelect').value;
+        const code = editor.getValue();
+        const consoleEl = document.getElementById('sandboxConsole');
+        
+        consoleEl.innerHTML = `<p class="text-yellow-400"><i class="fa-solid fa-spinner animate-spin mr-1"></i> Running compilation and test suites inside secure Docker sandbox...</p>`;
+
+        try {
+            const res = await fetch(`/api/coding/submissions/${currentInterviewId}`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    question_id: activeCodingQuestionId,
+                    language: lang,
+                    code: code
+                })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                consoleEl.innerHTML = `
+                    <p class="${data.status === 'SUCCESS' ? 'text-green-400' : 'text-red-400'} font-bold">Execution Status: ${data.status}</p>
+                    <p class="text-gray-300">Passed Test Cases: ${data.passed_test_cases}/${data.total_test_cases}</p>
+                    ${data.error_message ? `<p class="text-red-500 mt-2">${data.error_message}</p>` : ''}
+                    <p class="text-purple-400 mt-2">// AI Review Score: ${data.score * 10}/100</p>
+                    <p class="text-gray-400 mt-1">${data.ai_review.feedback || ''}</p>
+                `;
+                appendChatMessage("user", "[Submitted code solution]");
+                // Call websocket or start to advance to next round
+                setTimeout(() => {
+                    ws.send(JSON.stringify({ type: 'text', text: '[Solution Submitted]' }));
+                }, 3000);
+            } else {
+                consoleEl.innerHTML = `<p class="text-red-400">Failed to execute solution submission.</p>`;
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    // ====== VOICE RECORDING ======
+    async function toggleRecording() {
+        if (isPaused) return; // Block recording while paused
+
+        const btn = document.getElementById('micBtn');
+        const icon = document.getElementById('micIcon');
+        const waveform = document.getElementById('recordingWaveform');
+
+        if (!isRecording) {
+            // Start recording
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                // Use webm/opus which is natively supported by browsers
+                const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                    ? 'audio/webm;codecs=opus'
+                    : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+
+                const options = mimeType ? { mimeType } : {};
+                mediaRecorder = new MediaRecorder(stream, options);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) {
+                        audioChunks.push(e.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    // Build blob with the actual recorded MIME type
+                    const actualMime = mediaRecorder.mimeType || 'audio/webm';
+                    const audioBlob = new Blob(audioChunks, { type: actualMime });
+
+                    // Show processing indicator
+                    document.getElementById('processingIndicator').classList.remove('hidden');
+                    appendChatMessage("user", "[Verbal response processing...]", true);
+
+                    // Convert blob to base64 and send over WebSocket
+                    const reader = new FileReader();
+                    reader.readAsDataURL(audioBlob);
+                    reader.onloadend = () => {
+                        const base64Data = reader.result.split(',')[1];
+                        ws.send(JSON.stringify({
+                            type: 'audio',
+                            audio: base64Data
+                        }));
+                    };
+                };
+
+                // Request data every 250ms for better chunk collection
+                mediaRecorder.start(250);
+                isRecording = true;
+                btn.className = "w-12 h-12 rounded-xl mic-btn-active flex items-center justify-center text-white shrink-0";
+                icon.className = "fa-solid fa-microphone-slash text-lg";
+                waveform.classList.remove('hidden');
+
+                // Animate waveform mock values
+                animateWaveform();
+
+            } catch (err) {
+                alert("Please enable microphone permissions to use voice interview mode.");
+            }
+        } else {
+            // Stop recording
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+                // stop stream tracks
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+            isRecording = false;
+            btn.className = "w-12 h-12 rounded-xl bg-gray-900 border border-gray-800 flex items-center justify-center text-gray-400 hover:text-white transition-all shrink-0";
+            icon.className = "fa-solid fa-microphone text-lg";
+            waveform.classList.add('hidden');
+        }
+    }
+
+    function animateWaveform() {
+        if (!isRecording) return;
+        const bars = document.querySelectorAll('.waveform-bar');
+        bars.forEach(bar => {
+            const h = Math.floor(Math.random() * 28) + 4;
+            bar.style.height = `${h}px`;
+        });
+        setTimeout(animateWaveform, 100);
+    }
+
+    // Play synthesized voice responses
+    function playAudioResponse(base64Audio) {
+        if (isPaused) return; // Don't play audio while paused
+        const audio = new Audio("data:audio/mp3;base64," + base64Audio);
+        audio.play().catch(e => console.error("Error playing audio: ", e));
+    }
+
+    function submitTextResponse() {
+        if (isPaused) return; // Block input while paused
+        const input = document.getElementById('textResponse');
+        const text = input.value.trim();
+        if (!text) return;
+
+        appendChatMessage("user", text);
+        document.getElementById('processingIndicator').classList.remove('hidden');
+        ws.send(JSON.stringify({
+            type: 'text',
+            text: text
+        }));
+        input.value = "";
+    }
+
+    function handleTextSubmit(e) {
+        if (e.key === "Enter") {
+            submitTextResponse();
+        }
+    }
+</script>
+{% endblock %}

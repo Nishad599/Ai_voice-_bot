@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Setup practice Round - AI Interviewer{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-12 w-full flex-grow flex flex-col justify-center">
+    <div class="glass-card rounded-2xl p-8 border border-gray-800 shadow-2xl relative overflow-hidden">
+        <!-- Decoration background -->
+        <div class="absolute -top-24 -left-24 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl"></div>
+
+        <div class="text-center mb-8 relative z-10">
+            <h1 class="text-2xl md:text-3xl font-extrabold text-white">Interview Configuration Setup</h1>
+            <p class="text-sm text-gray-400 mt-2">Customize the parameters of the practice round. The AI will adapt dynamically.</p>
+        </div>
+
+        <form id="setupForm" onsubmit="startInterview(event)" class="space-y-6 relative z-10">
+            <!-- Type Selector -->
+            <div>
+                <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Practice Round Category</label>
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <label class="flex flex-col items-center justify-center p-4 bg-gray-900/40 hover:bg-gray-800/40 border border-gray-800 rounded-xl cursor-pointer transition-all text-center">
+                        <input type="radio" name="interview_type" value="technical" checked class="mb-2 accent-blue-500">
+                        <span class="text-xs font-bold text-white">Technical</span>
+                        <span class="text-[9px] text-gray-500 mt-1">Core Tech & System Design</span>
+                    </label>
+                    <label class="flex flex-col items-center justify-center p-4 bg-gray-900/40 hover:bg-gray-800/40 border border-gray-800 rounded-xl cursor-pointer transition-all text-center">
+                        <input type="radio" name="interview_type" value="coding" class="mb-2 accent-blue-500">
+                        <span class="text-xs font-bold text-white">Coding</span>
+                        <span class="text-[9px] text-gray-500 mt-1">Algorithms & Sandbox</span>
+                    </label>
+                    <label class="flex flex-col items-center justify-center p-4 bg-gray-900/40 hover:bg-gray-800/40 border border-gray-800 rounded-xl cursor-pointer transition-all text-center">
+                        <input type="radio" name="interview_type" value="hr" class="mb-2 accent-blue-500">
+                        <span class="text-xs font-bold text-white">HR</span>
+                        <span class="text-[9px] text-gray-500 mt-1">Behavioral & Culture</span>
+                    </label>
+                    <label class="flex flex-col items-center justify-center p-4 bg-gray-900/40 hover:bg-gray-800/40 border border-gray-800 rounded-xl cursor-pointer transition-all text-center">
+                        <input type="radio" name="interview_type" value="managerial" class="mb-2 accent-blue-500">
+                        <span class="text-xs font-bold text-white">Managerial</span>
+                        <span class="text-[9px] text-gray-500 mt-1">Leadership & Decisions</span>
+                    </label>
+                    <label class="flex flex-col items-center justify-center p-4 bg-gray-900/40 hover:bg-gray-800/40 border border-gray-800 rounded-xl cursor-pointer transition-all text-center">
+                        <input type="radio" name="interview_type" value="mixed" class="mb-2 accent-blue-500">
+                        <span class="text-xs font-bold text-white">Mixed</span>
+                        <span class="text-[9px] text-gray-500 mt-1">Full-Suite Sim Round</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Difficulty Selection -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Seniority Difficulty Level</label>
+                    <select id="difficulty" class="w-full px-4 py-3 bg-gray-900/60 border border-gray-800 rounded-xl focus:border-blue-500 focus:outline-none text-sm text-white transition-all appearance-none">
+                        <option value="Beginner" class="bg-gray-950">Beginner (Entry Level / Intern)</option>
+                        <option value="Intermediate" selected class="bg-gray-950">Intermediate (1-3 Years Experience)</option>
+                        <option value="Advanced" class="bg-gray-950">Advanced (4-6 Years Experience)</option>
+                        <option value="Expert" class="bg-gray-950">Expert (Lead / Architect)</option>
+                    </select>
+                </div>
+
+                <!-- Domain Selection -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Technical Domain (Optional)</label>
+                    <select id="domain" class="w-full px-4 py-3 bg-gray-900/60 border border-gray-800 rounded-xl focus:border-blue-500 focus:outline-none text-sm text-white transition-all appearance-none">
+                        <option value="" class="bg-gray-950">Auto-detect from Resume</option>
+                        <option value="Python" class="bg-gray-950">Python</option>
+                        <option value="JavaScript" class="bg-gray-950">JavaScript / TypeScript</option>
+                        <option value="Java" class="bg-gray-950">Java</option>
+                        <option value="C++" class="bg-gray-950">C / C++</option>
+                        <option value="Go" class="bg-gray-950">Go</option>
+                        <option value="Rust" class="bg-gray-950">Rust</option>
+                        <option value="System Design" class="bg-gray-950">System Design</option>
+                        <option value="Data Structures" class="bg-gray-950">Data Structures & Algorithms</option>
+                        <option value="Database Design" class="bg-gray-950">Database Design</option>
+                        <option value="Cloud Architecture" class="bg-gray-950">Cloud Architecture</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Duration Selection -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Session duration Limit</label>
+                    <select id="duration" class="w-full px-4 py-3 bg-gray-900/60 border border-gray-800 rounded-xl focus:border-blue-500 focus:outline-none text-sm text-white transition-all appearance-none">
+                        <option value="15" class="bg-gray-950">15 Minutes (Short Quiz)</option>
+                        <option value="30" selected class="bg-gray-950">30 Minutes (Standard Practice)</option>
+                        <option value="45" class="bg-gray-950">45 Minutes (Full Drill)</option>
+                        <option value="60" class="bg-gray-950">60 Minutes (CDAC / CD-Style Round)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Resume Warning Info -->
+            <div id="resumeCheckInfo" class="p-4 bg-blue-950/20 border border-blue-900/50 rounded-xl flex items-center gap-3 text-xs text-blue-400">
+                <i class="fa-solid fa-circle-info text-blue-500 text-lg"></i>
+                <p>
+                    <strong>Resume detected!</strong> The Interview Orchestrator will automatically read your uploaded resume and tailor adaptive technical challenges to your specific background.
+                </p>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-4 border-t border-gray-900">
+                <a href="/dashboard" class="px-5 py-2.5 bg-gray-900 border border-gray-800 hover:bg-gray-800 text-white font-bold rounded-xl text-sm transition-all">Cancel</a>
+                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold rounded-xl text-sm transition-all shadow-lg neon-glow-primary">
+                    <i class="fa-solid fa-bolt mr-1.5"></i> Launch Simulation Room
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = '/login';
+            return;
+        }
+        checkResumePresence();
+    });
+
+    async function checkResumePresence() {
+        const token = localStorage.getItem('access_token');
+        const info = document.getElementById('resumeCheckInfo');
+        try {
+            const res = await fetch('/api/resumes/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!res.ok) {
+                info.className = "p-4 bg-yellow-950/20 border border-yellow-900/50 rounded-xl flex items-center gap-3 text-xs text-yellow-400";
+                info.innerHTML = `
+                    <i class="fa-solid fa-circle-exclamation text-yellow-500 text-lg"></i>
+                    <p>
+                        <strong>No resume parsed yet!</strong> We recommend uploading a resume first so that the AI Interviewer can build questions matched to your skills.
+                    </p>
+                `;
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function startInterview(e) {
+        e.preventDefault();
+        const token = localStorage.getItem('access_token');
+        const interview_type = document.querySelector('input[name="interview_type"]:checked').value;
+        const difficulty = document.getElementById('difficulty').value;
+        const duration_minutes = parseInt(document.getElementById('duration').value);
+        const domain = document.getElementById('domain').value || null;
+
+        try {
+            const res = await fetch('/api/interviews', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ interview_type, difficulty, duration_minutes, domain })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                window.location.href = '/interview/' + data.id;
+            } else {
+                alert('Failed to configure interview simulation session. Try again.');
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    }
+</script>
+{% endblock %}
