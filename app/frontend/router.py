@@ -42,3 +42,19 @@ async def get_interview_room_page(request: Request, interview_id: str) -> HTMLRe
 async def get_interview_results_page(request: Request, interview_id: str) -> HTMLResponse:
     """Serve the scorecard results page."""
     return templates.TemplateResponse(request, "results.html", {"interview_id": interview_id})
+
+@router.get("/admin", response_class=HTMLResponse)
+async def get_admin_page(request: Request) -> HTMLResponse:
+    """Serve the system admin page."""
+    return templates.TemplateResponse(request, "admin.html")
+
+@router.get("/study", response_class=HTMLResponse)
+async def get_study_dashboard(request: Request) -> HTMLResponse:
+    """Serve the study dashboard page."""
+    return templates.TemplateResponse(request, "study_dashboard.html")
+
+@router.get("/study/{doc_id}", response_class=HTMLResponse)
+async def get_study_room(request: Request, doc_id: str) -> HTMLResponse:
+    """Serve the individual study room page."""
+    return templates.TemplateResponse(request, "study_room.html", {"doc_id": doc_id})
+

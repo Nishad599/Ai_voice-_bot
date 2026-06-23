@@ -47,6 +47,25 @@
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Job Role Selection -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Job Role Target</label>
+                    <select id="jobRole" onchange="updateDomains()" class="w-full px-4 py-3 bg-gray-900/60 border border-gray-800 rounded-xl focus:border-blue-500 focus:outline-none text-sm text-white transition-all appearance-none">
+                        <option value="" class="bg-gray-950">Select Job Role</option>
+                        <option value="Backend Dev" class="bg-gray-950">Backend Dev</option>
+                        <option value="Frontend Dev" class="bg-gray-950">Frontend Dev</option>
+                        <option value="Full Stack Dev" class="bg-gray-950">Full Stack Dev</option>
+                        <option value="Data Engineer" class="bg-gray-950">Data Engineer</option>
+                        <option value="ML Engineer" class="bg-gray-950">ML Engineer</option>
+                        <option value="Data Scientist" class="bg-gray-950">Data Scientist</option>
+                        <option value="AI Engineer" class="bg-gray-950">AI Engineer</option>
+                        <option value="DevOps" class="bg-gray-950">DevOps / SRE</option>
+                        <option value="Cloud Engineer" class="bg-gray-950">Cloud Engineer</option>
+                        <option value="Security Engineer" class="bg-gray-950">Security Engineer</option>
+                        <option value="Product Manager" class="bg-gray-950">Product Manager</option>
+                    </select>
+                </div>
+
                 <!-- Difficulty Selection -->
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Seniority Difficulty Level</label>
@@ -60,19 +79,9 @@
 
                 <!-- Domain Selection -->
                 <div>
-                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Technical Domain (Optional)</label>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Technical Domain</label>
                     <select id="domain" class="w-full px-4 py-3 bg-gray-900/60 border border-gray-800 rounded-xl focus:border-blue-500 focus:outline-none text-sm text-white transition-all appearance-none">
-                        <option value="" class="bg-gray-950">Auto-detect from Resume</option>
-                        <option value="Python" class="bg-gray-950">Python</option>
-                        <option value="JavaScript" class="bg-gray-950">JavaScript / TypeScript</option>
-                        <option value="Java" class="bg-gray-950">Java</option>
-                        <option value="C++" class="bg-gray-950">C / C++</option>
-                        <option value="Go" class="bg-gray-950">Go</option>
-                        <option value="Rust" class="bg-gray-950">Rust</option>
-                        <option value="System Design" class="bg-gray-950">System Design</option>
-                        <option value="Data Structures" class="bg-gray-950">Data Structures & Algorithms</option>
-                        <option value="Database Design" class="bg-gray-950">Database Design</option>
-                        <option value="Cloud Architecture" class="bg-gray-950">Cloud Architecture</option>
+                        <option value="" class="bg-gray-950">Select Job Role First</option>
                     </select>
                 </div>
             </div>
@@ -90,17 +99,11 @@
                 </div>
             </div>
 
-            <!-- Resume Warning Info -->
-            <div id="resumeCheckInfo" class="p-4 bg-blue-950/20 border border-blue-900/50 rounded-xl flex items-center gap-3 text-xs text-blue-400">
-                <i class="fa-solid fa-circle-info text-blue-500 text-lg"></i>
-                <p>
-                    <strong>Resume detected!</strong> The Interview Orchestrator will automatically read your uploaded resume and tailor adaptive technical challenges to your specific background.
-                </p>
-            </div>
+
 
             <div class="flex justify-end gap-3 pt-4 border-t border-gray-900">
                 <a href="/dashboard" class="px-5 py-2.5 bg-gray-900 border border-gray-800 hover:bg-gray-800 text-white font-bold rounded-xl text-sm transition-all">Cancel</a>
-                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold rounded-xl text-sm transition-all shadow-lg neon-glow-primary">
+                <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-sm transition-colors shadow-sm">
                     <i class="fa-solid fa-bolt mr-1.5"></i> Launch Simulation Room
                 </button>
             </div>
@@ -117,27 +120,37 @@
             window.location.href = '/login';
             return;
         }
-        checkResumePresence();
     });
 
-    async function checkResumePresence() {
-        const token = localStorage.getItem('access_token');
-        const info = document.getElementById('resumeCheckInfo');
-        try {
-            const res = await fetch('/api/resumes/me', {
-                headers: { 'Authorization': 'Bearer ' + token }
+
+
+    const domainMap = {
+        "Backend Dev": ["Python", "Java", "SQL & Databases", "CI/CD", "Application Security", "System Design", "Data Structures & Algorithms"],
+        "Frontend Dev": ["JavaScript / TypeScript", "Data Structures & Algorithms"],
+        "Full Stack Dev": ["JavaScript / TypeScript", "Python", "SQL & Databases", "System Design"],
+        "Data Engineer": ["Python", "SQL & Databases", "Big Data (Spark, Hadoop)", "Data Warehousing", "ETL Pipelines", "GCP"],
+        "ML Engineer": ["Python", "Machine Learning", "Deep Learning", "NLP", "Computer Vision", "MLOps"],
+        "Data Scientist": ["Python", "Statistics & Probability", "Machine Learning", "SQL & Databases"],
+        "AI Engineer": ["Machine Learning", "Generative AI & LLMs", "NLP", "Computer Vision"],
+        "DevOps / SRE": ["AWS", "Azure", "GCP", "Docker & Kubernetes", "CI/CD", "Linux & Networking", "Terraform / IaC"],
+        "Cloud Engineer": ["AWS", "Azure", "GCP", "Docker & Kubernetes", "Terraform / IaC"],
+        "Security Engineer": ["Application Security", "Network Security", "Cryptography & Auth", "Penetration Testing"],
+        "Product Manager": ["Product Management", "Agile & Scrum", "Stakeholder Management"]
+    };
+
+    function updateDomains() {
+        const role = document.getElementById('jobRole').value;
+        const domainSelect = document.getElementById('domain');
+        domainSelect.innerHTML = '<option value="" class="bg-gray-950">Auto-detect from Resume</option>';
+        
+        if (domainMap[role]) {
+            domainMap[role].forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.className = 'bg-gray-950';
+                opt.innerText = d;
+                domainSelect.appendChild(opt);
             });
-            if (!res.ok) {
-                info.className = "p-4 bg-yellow-950/20 border border-yellow-900/50 rounded-xl flex items-center gap-3 text-xs text-yellow-400";
-                info.innerHTML = `
-                    <i class="fa-solid fa-circle-exclamation text-yellow-500 text-lg"></i>
-                    <p>
-                        <strong>No resume parsed yet!</strong> We recommend uploading a resume first so that the AI Interviewer can build questions matched to your skills.
-                    </p>
-                `;
-            }
-        } catch (e) {
-            console.error(e);
         }
     }
 
@@ -147,6 +160,7 @@
         const interview_type = document.querySelector('input[name="interview_type"]:checked').value;
         const difficulty = document.getElementById('difficulty').value;
         const duration_minutes = parseInt(document.getElementById('duration').value);
+        const job_role = document.getElementById('jobRole').value || null;
         const domain = document.getElementById('domain').value || null;
 
         try {
@@ -156,7 +170,7 @@
                     'Authorization': 'Bearer ' + token,
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ interview_type, difficulty, duration_minutes, domain })
+                body: JSON.stringify({ interview_type, difficulty, duration_minutes, job_role, domain })
             });
 
             if (res.ok) {

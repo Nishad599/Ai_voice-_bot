@@ -10,6 +10,7 @@ class InterviewCreate(BaseModel):
     difficulty: str = Field(default="Intermediate", examples=["Beginner", "Intermediate", "Advanced", "Expert"])
     duration_minutes: int = Field(default=30, examples=[15, 30, 45, 60])
     domain: Optional[str] = Field(default=None, examples=["Python", "JavaScript", "System Design", "Data Structures"])
+    job_role: Optional[str] = Field(default=None, examples=["Backend Dev", "Frontend Dev", "Data Engineer"])
     resume_id: Optional[uuid.UUID] = None
 
 class InterviewQuestionResponse(BaseModel):
@@ -34,6 +35,7 @@ class InterviewResponse(BaseModel):
     interview_type: InterviewType
     difficulty: str
     domain: Optional[str]
+    job_role: Optional[str]
     duration_minutes: int
     overall_score: float
     status: InterviewStatus
@@ -57,3 +59,27 @@ class StartSessionResponse(BaseModel):
     round_type: RoundType
     rounds_config: List[RoundType]
     first_question_audio: str = ""
+
+class InterviewTemplateCreate(BaseModel):
+    name: str
+    job_role: str
+    difficulty: str
+    duration_minutes: int
+    rounds_included: List[str]
+    questions_per_round: int
+    custom_topics: str = ""
+    required_questions: str = ""
+
+class InterviewTemplateResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    job_role: str
+    difficulty: str
+    duration_minutes: int
+    rounds_included: List[str]
+    questions_per_round: int
+    custom_topics: str
+    required_questions: str
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)

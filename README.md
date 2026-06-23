@@ -57,10 +57,16 @@ An intelligent interviewing system that conducts realistic, multi-round intervie
 - **Output Capture**: Complete STDOUT/STDERR collection for evaluation
 
 ### 🧠 Vector Search & RAG
-- **Qdrant Integration**: Vector-based skill matching
-- **Context Awareness**: Retrieve relevant past interview data
+- **Qdrant Integration**: Vector-based skill matching and document retrieval
+- **Context Awareness**: Retrieve relevant past interview data and study materials
 - **Semantic Search**: Find similar questions and answers
 - **Embeddings**: OpenAI-compatible embedding service
+
+### 📚 Study Mode (RAG-based Learning)
+- **Document Upload**: Upload study materials (PDF, DOCX, TXT)
+- **AI Study Assistant**: Chat with your documents using RAG
+- **Multiple Modes**: Generate Notes, Create Flashcards, Quiz Generation, Concept Explanation
+- **Automatic Cleanup**: Removes vector embeddings upon document deletion
 
 ### 👥 User Management
 - **Role-Based Access Control**: Candidate, Recruiter, Admin roles
@@ -111,6 +117,7 @@ An intelligent interviewing system that conducts realistic, multi-round intervie
 - **pypdf** - PDF file parsing
 - **python-docx** - DOCX file parsing
 - **Jinja2** - Template rendering
+- **Tailwind CSS** - Styling with Picton Blue light theme UI
 - **structlog** - Structured logging
 - **httpx** - Async HTTP client
 
@@ -227,6 +234,12 @@ ai_voice_bot/
 │   │   ├── sandbox.py                # Docker sandbox execution
 │   │   └── evaluator.py              # Code evaluation logic
 │   │
+│   ├── study/                        # Study Mode & RAG
+│   │   ├── models.py                 # StudyDocument model
+│   │   ├── schemas.py                # Study request/response schemas
+│   │   ├── router.py                 # Study upload and chat endpoints
+│   │   └── service.py                # Document processing & AI interaction logic
+│   │
 │   ├── reports/                      # Report Generation
 │   │   ├── router.py                 # Report endpoints
 │   │   └── service.py                # Report generation logic
@@ -277,13 +290,15 @@ ai_voice_bot/
 │   │   └── ...
 │   │
 │   └── templates/                    # HTML Templates
-│       ├── base.html                 # Base template
+│       ├── base.html                 # Base template (Picton Blue theme)
 │       ├── dashboard.html            # Candidate dashboard
 │       ├── interview.html            # Interview interface
 │       ├── login.html                # Login page
 │       ├── results.html              # Interview results
 │       ├── resume.html               # Resume upload
-│       └── setup.html                # Setup wizard
+│       ├── setup.html                # Setup wizard
+│       ├── study_dashboard.html      # Study module dashboard
+│       └── study_room.html           # Interactive RAG chat room
 │
 ├── migrations/                       # Alembic Database Migrations
 │   ├── env.py

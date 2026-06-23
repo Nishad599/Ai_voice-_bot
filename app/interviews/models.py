@@ -1,10 +1,14 @@
 import uuid
 import enum
-from qdrant_client.models import Optional
+from typing import Optional, TYPE_CHECKING
 from sqlalchemy import String, ForeignKey, Float, Integer, JSON, Enum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
+
+if TYPE_CHECKING:
+    from app.auth.models import User
+    from app.resumes.models import Resume
 
 class InterviewType(str, enum.Enum):
     TECHNICAL = "technical"
@@ -44,6 +48,7 @@ class Interview(Base):
     )
     difficulty: Mapped[str] = mapped_column(String(50), default="Intermediate", nullable=False)
     domain: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    job_role: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     duration_minutes: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
     overall_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     status: Mapped[InterviewStatus] = mapped_column(
@@ -102,3 +107,5 @@ class InterviewQuestion(Base):
 
     def __repr__(self) -> str:
         return f"<InterviewQuestion interview_id={self.interview_id} round={self.round_type} index={self.question_index}>"
+
+

@@ -122,3 +122,5 @@ async def delete_interview(
 
     await interview_service.delete_interview(db, interview_id)
     return success_response(message="Interview deleted successfully")
+
+

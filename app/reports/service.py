@@ -25,6 +25,10 @@ class ReportService:
         if not interview:
             raise NotFoundException("Interview session not found")
 
+        # Check if reports have already been generated to save LLM calls and time
+        if interview.session_metadata and "reports" in interview.session_metadata:
+            return interview.session_metadata["reports"]
+
         # Fetch candidate user record
         stmt_user = select(User).where(User.id == interview.candidate_id)
         res_user = await db.execute(stmt_user)
@@ -56,9 +60,8 @@ class ReportService:
             "and performance score breakdown, generate a detailed candidate report. The report must contain:\n"
             "1. 'overall_feedback': A general summary of how they performed.\n"
             "2. 'strengths': List of 3-4 specific technical or behavioral strengths demonstrated.\n"
-            "3. 'improvement_areas': List of 3-4 key improvement areas with suggestions.\n"
-            "4. 'recommended_learning_path': A structured learning path (suggested subjects, topics, or project ideas to master "
-            "their weak areas).\n\n"
+            "3. 'improvement_areas': List of 3-4 key improvement areas with suggestions (array of strings).\n"
+            "4. 'recommended_learning_path': An array of objects, where each object has a 'topic' (string) and 'suggestion' (string) to master their weak areas.\n\n"
             "Return the output strictly in JSON format matching these keys. Do not include markdown code block formatting in your raw response; output raw JSON only."
         )
 

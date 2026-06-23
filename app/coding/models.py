@@ -1,4 +1,5 @@
 import uuid
+from typing import Optional
 from sqlalchemy import String, ForeignKey, Float, Integer, JSON, Text, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,8 +32,8 @@ class CodingSubmission(Base):
     interview_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("interviews.id", ondelete="CASCADE"), nullable=False
     )
-    question_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("coding_questions.id", ondelete="CASCADE"), nullable=False
+    question_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("coding_questions.id", ondelete="SET NULL"), nullable=True
     )
     language: Mapped[str] = mapped_column(String(50), nullable=False)
     code: Mapped[str] = mapped_column(Text, nullable=False)

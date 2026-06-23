@@ -55,6 +55,7 @@ class InterviewService:
             interview_type=schema.interview_type,
             difficulty=schema.difficulty,
             domain=schema.domain,
+            job_role=schema.job_role,
             duration_minutes=schema.duration_minutes,
             status=InterviewStatus.CREATED
         )
@@ -165,6 +166,17 @@ class InterviewService:
         current_question = res.scalars().first()
 
         if not current_question or current_question.candidate_answer:
+            # After coding final submit — advance to next round
+            meta = interview.session_metadata or {}
+            if meta.get("coding_submitted"):
+                interview.session_metadata = {**meta, "coding_submitted": False}
+                next_question = await interview_orchestrator.get_next_question(db, interview)
+                is_completed = interview.status == InterviewStatus.COMPLETED
+                return {
+                    "next_question": next_question,
+                    "round_type": interview.current_round,
+                    "is_completed": is_completed
+                }
             raise BadRequestException("No active question to answer. Please request next question first.")
 
         # 2. Evaluate answer

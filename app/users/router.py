@@ -91,3 +91,29 @@ async def delete_user(
             detail="User not found",
         )
     return success_response(message="User deleted successfully")
+
+@router.post("/purge")
+async def purge_database(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+) -> Any:
+    """Purge all data from database except admin users. Restricted to admins."""
+    from sqlalchemy import delete
+    from app.resumes.models import Resume
+    from app.interviews.models import Interview, InterviewQuestion
+    
+    try:
+        await db.execute(delete(InterviewQuestion))
+        await db.execute(delete(Interview))
+        await db.execute(delete(Resume))
+        
+        # Soft delete all candidate users
+        users = await user_service.list_users(db, role=UserRole.CANDIDATE, limit=1000)
+        for u in users:
+            u.is_deleted = True
+            
+        await db.commit()
+        return success_response(message="Database purged successfully")
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))

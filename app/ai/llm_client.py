@@ -66,16 +66,19 @@ class LLMClient:
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
-            response_format={"type": "json_object"},
             model=model,
         )
         cleaned = _strip_thinking_tags(response_text).strip()
-        if cleaned.startswith("```json"):
-            cleaned = cleaned[7:].strip()
-        elif cleaned.startswith("```"):
-            cleaned = cleaned[3:].strip()
-        if cleaned.endswith("```"):
-            cleaned = cleaned[:-3].strip()
+        
+        import re
+        match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
+        if match:
+            cleaned = match.group(1).strip()
+        else:
+            start = cleaned.find("{")
+            end = cleaned.rfind("}")
+            if start != -1 and end != -1 and end > start:
+                cleaned = cleaned[start:end+1]
             
         try:
             return json.loads(cleaned)

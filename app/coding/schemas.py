@@ -22,14 +22,14 @@ class CodingQuestionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class CodingSubmissionCreate(BaseModel):
-    question_id: uuid.UUID
-    language: str = Field(..., examples=["python", "javascript", "java", "cpp"])
+    question_id: Optional[uuid.UUID] = None
+    language: str = Field(..., examples=["python", "javascript", "java", "cpp", "sql"])
     code: str = Field(...)
 
 class CodingSubmissionResponse(BaseModel):
     id: uuid.UUID
     interview_id: uuid.UUID
-    question_id: uuid.UUID
+    question_id: Optional[uuid.UUID]
     language: str
     code: str
     status: str

@@ -83,6 +83,10 @@
                 <div class="text-xs text-gray-500" id="progressIndicator">
                     Round 1 of 5
                 </div>
+                <a href="/interview/setup" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-900 border border-gray-700 text-gray-300 hover:text-white hover:border-gray-500 transition-colors" title="Restart Session">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Restart</span>
+                </a>
                 <button id="finishBtn" onclick="finishInterview()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-red-900 border border-red-700 text-red-300 hover:text-white hover:border-red-500/50 transition-all" title="Finish Interview">
                     <i class="fa-solid fa-flag-checkered"></i>
                     <span>Finish Interview</span>
@@ -167,15 +171,29 @@
                 <select id="languageSelect" onchange="changeEditorLanguage()" class="bg-gray-900 border border-gray-800 text-xs text-gray-300 rounded px-2.5 py-1 focus:outline-none">
                     <option value="python">Python 3.12</option>
                     <option value="javascript">JavaScript (NodeJS)</option>
+                    <option value="java">Java 21</option>
+                    <option value="cpp">C++ (G++)</option>
+                    <option value="sql">SQL (SQLite)</option>
                 </select>
             </div>
-            <button onclick="submitCodeSolution()" id="btnSubmitCode" class="text-xs bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold px-4 py-1.5 rounded-lg transition-all shadow-md">
-                <i class="fa-solid fa-play mr-1.5"></i> Run Submissions
-            </button>
+            <div class="flex items-center gap-2">
+                <button onclick="runTests()" id="btnRunTests" class="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 text-green-400 font-semibold px-3 py-1.5 rounded-lg transition-all">
+                    <i class="fa-solid fa-play mr-1"></i> Run Tests
+                </button>
+                <button onclick="submitCodeSolution()" id="btnSubmitCode" class="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-1.5 rounded-lg transition-colors shadow-sm">
+                    <i class="fa-solid fa-paper-plane mr-1"></i> Final Submit
+                </button>
+            </div>
         </div>
 
         <!-- Monaco Editor Mount Container -->
         <div id="editorContainer" class="flex-grow w-full"></div>
+
+        <!-- Test Cases Panel -->
+        <div id="testCasesPanel" class="border-t border-gray-900 bg-gray-950/80 p-3 hidden">
+            <p class="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-2"><i class="fa-solid fa-vial mr-1"></i> Test Cases</p>
+            <div id="testCasesList" class="space-y-1.5 max-h-24 overflow-y-auto custom-scrollbar text-xs font-mono"></div>
+        </div>
 
         <!-- Sandbox Output Logs -->
         <div id="sandboxConsole" class="h-40 border-t border-gray-900 bg-gray-950 p-4 font-mono text-xs overflow-y-auto space-y-2 custom-scrollbar">
@@ -200,8 +218,11 @@
 
     // Default starter codes
     const starterCodes = {
-        python: "def two_sum(nums, target):\n    # Write your solution here\n    pass\n",
-        javascript: "function twoSum(nums, target) {\n    // Write your solution here\n    return [];\n}\nmodule.exports = { twoSum };\n"
+        python: "import sys\n\ndef solution(input_data):\n    # Write your algorithmic logic here\n    pass\n\nif __name__ == '__main__':\n    # Read all input from STDIN\n    input_data = sys.stdin.read().strip()\n    if input_data:\n        result = solution(input_data)\n        # Print only the final result to STDOUT\n        print(result)\n",
+        javascript: "const fs = require('fs');\n\nfunction solution(inputData) {\n    // Write your algorithmic logic here\n    return '';\n}\n\n// Read all input from STDIN\nconst inputData = fs.readFileSync('/dev/stdin', 'utf-8').trim();\nif (inputData) {\n    const result = solution(inputData);\n    // Print only the final result to STDOUT\n    console.log(result);\n}\n",
+        java: "import java.util.Scanner;\n\npublic class Solution {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        if (scanner.hasNextLine()) {\n            String inputData = scanner.nextLine();\n            // Write your algorithmic logic here\n            \n            // Print only the final result to STDOUT\n            System.out.println(inputData);\n        }\n    }\n}\n",
+        cpp: "#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string inputData;\n    if (getline(cin, inputData)) {\n        // Write your algorithmic logic here\n        \n        // Print only the final result to STDOUT\n        cout << inputData << endl;\n    }\n    return 0;\n}\n",
+        sql: "-- Create your tables and write queries here\n-- Output will be matched against expected test case output\nSELECT 1 AS result;\n"
     };
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -262,8 +283,12 @@
                 updateSessionState(data.round_type, data.is_completed);
 
                 // If speech synthesis audio is returned, play it
-                if (data.audio) {
+                // But DON'T play audio for coding round (problem is on screen)
+                if (data.audio && data.round_type !== 'coding') {
                     playAudioResponse(data.audio);
+                } else if (data.audio && data.round_type === 'coding') {
+                    // For coding round, play a brief intro instead
+                    // The full problem text is shown in chat, no need to read it
                 }
             } else if (data.type === "error") {
                 document.getElementById('processingIndicator').classList.add('hidden');
@@ -350,7 +375,7 @@
                 ${isAI ? `<div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid ${icon} text-white text-xs"></i></div>` : ''}
                 <div class="p-4 rounded-2xl ${cardBg} ${isAI ? 'rounded-tl-none' : 'rounded-tr-none'}">
                     <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">${senderName}</p>
-                    <p class="text-sm text-gray-200 msg-text">${text}</p>
+                    <div class="text-sm text-gray-200 msg-text whitespace-pre-wrap">${text}</div>
                 </div>
                 ${!isAI && !isSystem ? `<div class="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center shrink-0"><i class="fa-solid ${icon} text-white text-xs"></i></div>` : ''}
             </div>
@@ -418,30 +443,104 @@
         }
     }
 
+    let codingTestCases = [];
+
     async function loadCodingRoundDetails() {
-        // Find the coding challenge matching difficulty
+        // Dynamic challenges — problem text is in the chat already
+        // Just show console ready message and load test cases if available
+        document.getElementById('sandboxConsole').innerHTML = `
+            <p class="text-blue-400 font-bold">// Coding Challenge loaded — see problem in chat panel</p>
+            <p class="text-gray-400 mt-1">Use "Run Tests" to test your code. Use "Final Submit" when ready.</p>
+        `;
+
+        // Try to fetch test cases from the interview session metadata
         const token = localStorage.getItem('access_token');
         try {
-            const res = await fetch('/api/coding/questions', {
+            const res = await fetch(`/api/interviews/${currentInterviewId}`, {
                 headers: { 'Authorization': 'Bearer ' + token }
             });
             if (res.ok) {
-                const questions = await res.json();
-                if (questions.length > 0) {
-                    // pick first question
-                    const q = questions[0];
-                    activeCodingQuestionId = q.id;
-                    document.getElementById('sandboxConsole').innerHTML = `
-                        <p class="text-blue-400 font-bold">// Coding Challenge: ${q.title}</p>
-                        <p class="text-gray-300 mt-1">${q.description}</p>
-                    `;
-                    if (editor && q.starter_code) {
-                        editor.setValue(q.starter_code.python || starterCodes.python);
-                    }
+                const interview = await res.json();
+                codingTestCases = (interview.session_metadata || {}).coding_test_cases || [];
+                showTestCases(codingTestCases);
+            }
+        } catch (e) {
+            console.error('Could not load test cases:', e);
+        }
+    }
+
+    function showTestCases(testCases) {
+        const panel = document.getElementById('testCasesPanel');
+        const list = document.getElementById('testCasesList');
+        if (!testCases || testCases.length === 0) {
+            panel.classList.add('hidden');
+            return;
+        }
+        panel.classList.remove('hidden');
+        list.innerHTML = testCases.map((tc, i) => `
+            <div class="flex gap-4 p-1.5 bg-gray-900/60 rounded border border-gray-800" id="tc-${i}">
+                <span class="text-gray-500 w-6">#${i+1}</span>
+                <span class="text-gray-300"><b class="text-gray-500">In:</b> ${tc.input}</span>
+                <span class="text-gray-300"><b class="text-gray-500">Out:</b> ${tc.expected_output}</span>
+                <span class="ml-auto" id="tc-status-${i}"></span>
+            </div>
+        `).join('');
+    }
+
+    async function runTests() {
+        const token = localStorage.getItem('access_token');
+        const lang = document.getElementById('languageSelect').value;
+        const code = editor.getValue();
+        const consoleEl = document.getElementById('sandboxConsole');
+        
+        consoleEl.innerHTML = `<p class="text-yellow-400"><i class="fa-solid fa-spinner animate-spin mr-1"></i> Running tests...</p>`;
+
+        try {
+            const res = await fetch(`/api/coding/run/${currentInterviewId}`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ language: lang, code: code })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                let outputHtml = '';
+                
+                // Show stdout/stderr
+                if (data.stdout) {
+                    outputHtml += `<p class="text-green-400"><b>Output:</b></p><pre class="text-gray-300 ml-2">${data.stdout}</pre>`;
                 }
+                if (data.stderr) {
+                    outputHtml += `<p class="text-red-400 mt-1"><b>Errors:</b></p><pre class="text-red-300 ml-2">${data.stderr}</pre>`;
+                }
+
+                // Show test results
+                if (data.test_results && data.test_results.length > 0) {
+                    outputHtml += `<p class="text-blue-400 mt-2 font-bold">Test Results: ${data.passed_test_cases}/${data.total_test_cases} passed</p>`;
+                    data.test_results.forEach((tr, i) => {
+                        const icon = tr.passed ? '✅' : '❌';
+                        const color = tr.passed ? 'text-green-400' : 'text-red-400';
+                        outputHtml += `<p class="${color}">${icon} Test #${i+1}: expected "${tr.expected}" got "${tr.actual}"${tr.error ? ' — ' + tr.error : ''}</p>`;
+                        
+                        // Update test case panel status
+                        const statusEl = document.getElementById(`tc-status-${i}`);
+                        if (statusEl) statusEl.innerHTML = tr.passed ? '<span class="text-green-400">✅</span>' : '<span class="text-red-400">❌</span>';
+                    });
+                } else if (!data.error) {
+                    outputHtml += `<p class="text-gray-400 mt-1">No test cases configured. Check output above.</p>`;
+                }
+
+                consoleEl.innerHTML = outputHtml || '<p class="text-gray-400">Execution complete.</p>';
+            } else {
+                const err = await res.json().catch(() => ({}));
+                consoleEl.innerHTML = `<p class="text-red-400">Error: ${err.detail || 'Run failed'}</p>`;
             }
         } catch (e) {
             console.error(e);
+            consoleEl.innerHTML = `<p class="text-red-400">Network error during test run.</p>`;
         }
     }
 
@@ -454,8 +553,6 @@
     }
 
     async function submitCodeSolution() {
-        if (!activeCodingQuestionId) return;
-
         const token = localStorage.getItem('access_token');
         const lang = document.getElementById('languageSelect').value;
         const code = editor.getValue();
@@ -471,7 +568,7 @@
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    question_id: activeCodingQuestionId,
+                    question_id: activeCodingQuestionId || null,
                     language: lang,
                     code: code
                 })
@@ -483,14 +580,14 @@
                     <p class="${data.status === 'SUCCESS' ? 'text-green-400' : 'text-red-400'} font-bold">Execution Status: ${data.status}</p>
                     <p class="text-gray-300">Passed Test Cases: ${data.passed_test_cases}/${data.total_test_cases}</p>
                     ${data.error_message ? `<p class="text-red-500 mt-2">${data.error_message}</p>` : ''}
-                    <p class="text-purple-400 mt-2">// AI Review Score: ${data.score * 10}/100</p>
+                    <p class="text-purple-400 mt-2">// AI Review Score: ${(data.score * 10).toFixed(1)}/10</p>
                     <p class="text-gray-400 mt-1">${data.ai_review.feedback || ''}</p>
                 `;
                 appendChatMessage("user", "[Submitted code solution]");
-                // Call websocket or start to advance to next round
-                setTimeout(() => {
-                    ws.send(JSON.stringify({ type: 'text', text: '[Solution Submitted]' }));
-                }, 3000);
+                // Ask AI to review the code and ask follow-up questions
+                const reviewPrompt = `I just submitted my solution. Here is my code:\n\`\`\`${lang}\n${code}\n\`\`\`\nExecution result: ${data.status}, passed ${data.passed_test_cases}/${data.total_test_cases} tests. Please review my approach and ask me a follow-up question about my solution.`;
+                ws.send(JSON.stringify({ type: 'text', text: reviewPrompt }));
+                document.getElementById('processingIndicator').classList.remove('hidden');
             } else {
                 consoleEl.innerHTML = `<p class="text-red-400">Failed to execute solution submission.</p>`;
             }

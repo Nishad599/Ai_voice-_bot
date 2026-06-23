@@ -57,7 +57,9 @@ from app.interviews.router import router as interviews_router
 from app.coding.router import router as coding_router
 from app.websocket.router import router as websocket_router
 from app.reports.router import router as reports_router
+from app.study.router import router as study_router
 from app.frontend.router import router as frontend_router
+from app.routers.admin.interview_templates import router as admin_interview_templates_router
 
 # API routers first (so /api/* routes match before frontend catch-alls)
 app.include_router(auth_router, prefix="/api")
@@ -67,6 +69,8 @@ app.include_router(interviews_router, prefix="/api")
 app.include_router(coding_router, prefix="/api")
 app.include_router(websocket_router, prefix="/api")
 app.include_router(reports_router, prefix="/api")
+app.include_router(study_router)
+app.include_router(admin_interview_templates_router)
 
 # Ensure static directory exists
 static_dir = os.path.join(

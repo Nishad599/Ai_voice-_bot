@@ -45,6 +45,17 @@ async def get_question(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Coding challenge not found")
     return question
 
+@router.post("/run/{interview_id}")
+async def run_code(
+    interview_id: uuid.UUID,
+    schema: CodingSubmissionCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_candidate)
+) -> Any:
+    """Run code against test cases WITHOUT recording a submission. For testing/debugging."""
+    result = await coding_service.run_code_only(db, interview_id, current_user, schema)
+    return result
+
 @router.post("/submissions/{interview_id}", response_model=CodingSubmissionResponse)
 async def submit_solution(
     interview_id: uuid.UUID,
@@ -52,7 +63,7 @@ async def submit_solution(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_candidate)
 ) -> Any:
-    """Submit a solution to a coding challenge for an active interview."""
+    """Final submission — runs code, AI review, records submission, advances round."""
     submission = await coding_service.submit_solution(db, interview_id, current_user, schema)
     return submission
 

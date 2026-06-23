@@ -13,6 +13,9 @@ from app.auth.models import User
 from app.resumes.models import Resume
 from app.interviews.models import Interview, InterviewQuestion
 from app.coding.models import CodingQuestion, CodingSubmission
+from app.study.models import StudyDocument
+from app.models.interview_template import InterviewTemplate
+from app.models.benchmark_question import BenchmarkQuestion
 
 # Alembic Config object, which provides access to values within the alembic.ini file
 config = context.config

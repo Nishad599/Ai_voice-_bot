@@ -7,87 +7,99 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'picton-blue': {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae2fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom CSS -->
     <style>
         body {
-            font-family: 'Plus Jakarta Sans', 'Outfit', sans-serif;
-            background-color: #0f172a; /* Slate 900 */
-            color: #f8fafc; /* Slate 50 */
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+            color: #1e293b; /* Slate 800 */
             overflow-x: hidden;
         }
         .glass-card {
-            background: rgba(30, 41, 59, 0.75); /* Slate 800 */
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
-        }
-        .neon-glow-primary {
-            box-shadow: 0 4px 14px 0 rgba(99, 102, 241, 0.39);
-        }
-        .neon-text-primary {
-            /* Removed for readability */
-        }
-        .gradient-bg {
-            background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.15), transparent 45%),
-                        radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.15), transparent 45%);
-            background-color: #0f172a;
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0; /* Slate 200 */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border-radius: 0.75rem;
         }
         .custom-scrollbar::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
+            width: 6px;
+            height: 6px;
         }
         .custom-scrollbar::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.5);
+            background: #111827;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: rgba(99, 102, 241, 0.5);
-            border-radius: 4px;
+            background: #4b5563;
+            border-radius: 3px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: rgba(99, 102, 241, 0.8);
+            background: #6b7280;
         }
         @keyframes pulse-slow {
-            0%, 100% { opacity: 0.5; }
-            50% { opacity: 0.9; }
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
         }
         .animate-pulse-slow {
-            animation: pulse-slow 8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            animation: pulse-slow 4s ease-in-out infinite;
         }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-screen flex flex-col gradient-bg">
+<body class="min-h-screen flex flex-col bg-slate-50">
     <!-- Top Nav -->
-    <header class="glass-card sticky top-0 z-40 border-b border-gray-800">
+    <header class="glass-card sticky top-0 z-40 border-b border-slate-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <a href="/" class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center neon-glow-primary">
-                    <i class="fa-solid fa-microphone-lines text-white text-xl"></i>
+                <div class="w-9 h-9 rounded-lg bg-picton-blue-500 flex items-center justify-center shadow-sm">
+                    <i class="fa-solid fa-microphone-lines text-white text-lg"></i>
                 </div>
                 <div>
-                    <span class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-sky-400">InterviewerAI</span>
-                    <span class="text-[10px] block text-gray-500 tracking-wider uppercase font-semibold">Autonomous Sim Engine</span>
+                    <span class="text-lg font-semibold text-slate-800 tracking-tight">InterviewerAI</span>
+                    <span class="text-[10px] block text-slate-500 tracking-wider uppercase font-medium">Autonomous Sim Engine</span>
                 </div>
             </a>
-            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-gray-300">
-                <a href="/dashboard" class="hover:text-white transition-colors"><i class="fa-solid fa-chart-line mr-1"></i> Dashboard</a>
-                <a href="/resume" class="hover:text-white transition-colors"><i class="fa-solid fa-file-invoice mr-1"></i> Resume Profiler</a>
-                <a href="/interview/setup" class="hover:text-white transition-colors"><i class="fa-solid fa-laptop-code mr-1"></i> Start Interview</a>
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+                <a href="/dashboard" class="hover:text-picton-blue-600 transition-colors"><i class="fa-solid fa-chart-line mr-1"></i> Dashboard</a>
+                <a href="/resume" class="hover:text-picton-blue-600 transition-colors"><i class="fa-solid fa-file-invoice mr-1"></i> Resume Profiler</a>
+                <a href="/study" class="hover:text-picton-blue-600 transition-colors"><i class="fa-solid fa-book-open mr-1"></i> Study Room</a>
+                <a href="/interview/setup" class="hover:text-picton-blue-600 transition-colors"><i class="fa-solid fa-laptop-code mr-1"></i> Start Interview</a>
+                <a href="/admin" id="adminNavBtn" class="hidden hover:text-red-600 text-slate-500 transition-colors"><i class="fa-solid fa-shield-halved mr-1"></i> Admin Panel</a>
             </nav>
             <div class="flex items-center gap-4">
                 <div id="userProfile" class="hidden flex items-center gap-3">
-                    <span id="userName" class="text-sm font-semibold text-gray-300"></span>
-                    <button onclick="handleLogout()" class="text-xs bg-red-950/40 hover:bg-red-900/40 border border-red-900/50 text-red-400 px-3 py-1.5 rounded-lg transition-all">
+                    <span id="userName" class="text-sm font-semibold text-slate-700"></span>
+                    <button onclick="handleLogout()" class="text-xs bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 px-3 py-1.5 rounded-lg transition-all">
                         <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Logout
                     </button>
                 </div>
-                <a href="/login" id="loginBtn" class="text-sm bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-semibold px-4 py-2 rounded-xl transition-all shadow-lg neon-glow-primary">
+                <a href="/login" id="loginBtn" class="text-sm bg-picton-blue-500 hover:bg-picton-blue-600 text-white font-medium px-4 py-2 rounded-lg transition-colors shadow-sm">
                     <i class="fa-solid fa-user-lock mr-1.5"></i> Sign In
                 </a>
             </div>
@@ -100,12 +112,12 @@
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-gray-900/80 bg-gray-950/40 py-6 text-center text-sm text-gray-500">
+    <footer class="border-t border-slate-200 bg-white py-6 text-center text-sm text-slate-500">
         <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-4">
             <p>&copy; 2026 InterviewerAI Platform. All rights reserved. Self-Hosted GPU Deployment.</p>
             <div class="flex items-center gap-4 text-xs">
-                <span><i class="fa-solid fa-circle text-green-500 mr-1 animate-pulse"></i> GPU Server Online</span>
-                <span class="text-gray-700">|</span>
+                <span><i class="fa-solid fa-circle text-picton-blue-500 mr-1 animate-pulse"></i> GPU Server Online</span>
+                <span class="text-slate-300">|</span>
                 <span>v0.1.0 (Phase 1-6 Release)</span>
             </div>
         </div>
@@ -121,6 +133,10 @@
                 document.getElementById('loginBtn').classList.add('hidden');
                 document.getElementById('userProfile').classList.remove('hidden');
                 document.getElementById('userName').innerText = user.name;
+                
+                if (user.role === 'admin') {
+                    document.getElementById('adminNavBtn').classList.remove('hidden');
+                }
             }
         });
 

@@ -41,6 +41,64 @@ class CodingService:
         await db.refresh(new_q)
         return new_q
 
+    async def _get_interview_and_validate(self, db: AsyncSession, interview_id: uuid.UUID, current_user: Any) -> Interview:
+        """Shared validation for run/submit."""
+        stmt_int = select(Interview).where(Interview.id == interview_id, Interview.is_deleted == False)
+        res_int = await db.execute(stmt_int)
+        interview = res_int.scalar_one_or_none()
+        
+        if not interview:
+            raise NotFoundException("Interview not found")
+        
+        from app.auth.models import UserRole
+        if interview.candidate_id != current_user.id and current_user.role != UserRole.ADMIN:
+            raise ForbiddenException("Access denied")
+        if interview.status != InterviewStatus.RUNNING:
+            raise BadRequestException("Interview session is not running")
+        return interview
+
+    def _get_test_cases(self, interview: Interview) -> list:
+        """Pull test cases from session_metadata (set by orchestrator)."""
+        meta = interview.session_metadata or {}
+        return meta.get("coding_test_cases", [])
+
+    async def run_code_only(
+        self,
+        db: AsyncSession,
+        interview_id: uuid.UUID,
+        current_user: Any,
+        schema: CodingSubmissionCreate
+    ) -> Dict[str, Any]:
+        """
+        Run code against test cases WITHOUT saving a submission.
+        For test/debug runs before final submit.
+        """
+        interview = await self._get_interview_and_validate(db, interview_id, current_user)
+        test_cases = self._get_test_cases(interview)
+        print(f"DEBUG test_cases={test_cases}")
+
+        sandbox_res = await sandbox_manager.execute(
+            code=schema.code,
+            language=schema.language,
+            test_cases=test_cases,
+        )
+
+        # Compute pass/fail from test_results
+        test_results = sandbox_res.get("test_results", [])
+        passed = sum(1 for t in test_results if t.get("passed"))
+        total = len(test_results)
+
+        return {
+            "stdout": sandbox_res.get("stdout", ""),
+            "stderr": sandbox_res.get("stderr", ""),
+            "exit_code": sandbox_res.get("exit_code", -1),
+            "timed_out": sandbox_res.get("timed_out", False),
+            "error": sandbox_res.get("error"),
+            "test_results": test_results,
+            "passed_test_cases": passed,
+            "total_test_cases": total,
+        }
+
     async def submit_solution(
         self,
         db: AsyncSession,
@@ -49,78 +107,96 @@ class CodingService:
         schema: CodingSubmissionCreate
     ) -> CodingSubmission:
         """
-        Run solution submission: runs code inside Docker sandbox, executes AI review,
-        records submission, and binds score/feedback back to active interview round.
+        Final submission: runs code, AI review, records submission,
+        binds score/feedback to interview question.
+        Does NOT auto-advance round — the WS follow-up handles that.
         """
-        # 1. Fetch and validate interview
-        stmt_int = select(Interview).where(Interview.id == interview_id, Interview.is_deleted == False)
-        res_int = await db.execute(stmt_int)
-        interview = res_int.scalar_one_or_none()
-        
-        if not interview:
-            raise NotFoundException("Interview not found")
-        
-        # Check ownership or admin override
-        from app.auth.models import UserRole
-        if interview.candidate_id != current_user.id and current_user.role != UserRole.ADMIN:
-            raise ForbiddenException("Access denied")
-        if interview.status != InterviewStatus.RUNNING:
-            raise BadRequestException("Interview session is not running")
+        interview = await self._get_interview_and_validate(db, interview_id, current_user)
 
-        # 2. Fetch coding question challenge
-        question = await self.get_question_by_id(db, schema.question_id)
+        # Get challenge details
+        question = None
+        question_title = "Dynamic Coding Challenge"
+        question_description = ""
+        test_cases = self._get_test_cases(interview)
+        
+        if schema.question_id:
+            question = await self.get_question_by_id(db, schema.question_id)
+            if question:
+                question_title = question.title
+                question_description = question.description
+                if question.test_cases:
+                    test_cases = question.test_cases
+
+        # If no catalog question, pull challenge text from interview question
         if not question:
-            raise NotFoundException("Coding challenge not found")
+            stmt_iq = select(InterviewQuestion).where(
+                InterviewQuestion.interview_id == interview_id,
+                InterviewQuestion.round_type == RoundType.CODING
+            ).order_by(InterviewQuestion.question_index.desc())
+            res_iq = await db.execute(stmt_iq)
+            active_q = res_iq.scalars().first()
+            if active_q:
+                question_description = active_q.question_text
 
-        # Extract entrypoint function name (usually defined in question metadata or title)
-        # We can extract it from the description or have a helper.
-        # Let's write a simple regex or check:
-        # e.g., if Python starter code has `def two_sum(...)`, function name is `two_sum`
-        entrypoint = "solution"
-        starter_py = question.starter_code.get("python", "")
-        if "def " in starter_py:
-            try:
-                entrypoint = starter_py.split("def ")[1].split("(")[0].strip()
-            except Exception:
-                pass
-
-        # 3. Securely run code in Docker Sandbox
-        sandbox_res = await sandbox_manager.execute_code(
-            language=schema.language,
+        # Run in sandbox
+        sandbox_res = await sandbox_manager.execute(
             code=schema.code,
-            test_cases=question.test_cases,
-            entrypoint=entrypoint
+            language=schema.language,
+            test_cases=test_cases,
         )
 
-        # 4. Run AI Code Evaluation
+        # Compute pass/fail
+        test_results = sandbox_res.get("test_results", [])
+        passed = sum(1 for t in test_results if t.get("passed"))
+        total = len(test_results)
+
+        # Determine status
+        if sandbox_res.get("error"):
+            exec_status = sandbox_res["error"]
+        elif sandbox_res.get("timed_out"):
+            exec_status = "TIMEOUT"
+        elif sandbox_res.get("exit_code", -1) != 0:
+            exec_status = "RUNTIME_ERROR"
+        elif total > 0 and passed == total:
+            exec_status = "SUCCESS"
+        elif total > 0:
+            exec_status = "PARTIAL"
+        else:
+            exec_status = "EXECUTED"
+
+        # AI Code Evaluation
         ai_res = await coding_evaluator.evaluate_submission(
-            question_title=question.title,
-            question_description=question.description,
+            question_title=question_title,
+            question_description=question_description,
             language=schema.language,
             code=schema.code,
-            sandbox_result=sandbox_res
+            sandbox_result={
+                "status": exec_status,
+                "passed_test_cases": passed,
+                "total_test_cases": total,
+                "error_message": sandbox_res.get("stderr", ""),
+                "runtime_ms": 0,
+            }
         )
 
-        # 5. Create CodingSubmission entry in DB
+        # Create submission record
         submission = CodingSubmission(
             interview_id=interview_id,
             question_id=schema.question_id,
             language=schema.language,
             code=schema.code,
-            status=sandbox_res.get("status", "RUNTIME_ERROR"),
-            passed_test_cases=sandbox_res.get("passed_test_cases", 0),
-            total_test_cases=sandbox_res.get("total_test_cases", 0),
-            runtime_ms=sandbox_res.get("runtime_ms", 0.0),
-            memory_mb=sandbox_res.get("memory_mb", 0.0),
-            error_message=sandbox_res.get("error_message", ""),
+            status=exec_status,
+            passed_test_cases=passed,
+            total_test_cases=total,
+            runtime_ms=0.0,
+            memory_mb=0.0,
+            error_message=sandbox_res.get("stderr", ""),
             ai_review=ai_res,
-            # Normalize overall AI score (0-100) to standard 0-10 scale
             score=float(ai_res.get("overall", 0)) / 10.0
         )
         db.add(submission)
 
-        # 6. Bind/Update the active InterviewQuestion for the CODING round
-        # Look for the last unanswered question or create/update the active coding question
+        # Bind to interview question
         stmt_q = select(InterviewQuestion).where(
             InterviewQuestion.interview_id == interview_id,
             InterviewQuestion.round_type == RoundType.CODING
@@ -129,41 +205,44 @@ class CodingService:
         interview_question = res_q.scalars().first()
 
         feedback_summary = (
-            f"### Execution Status: {submission.status}\n"
-            f"**Passed Test Cases**: {submission.passed_test_cases}/{submission.total_test_cases}\n"
+            f"### Execution Status: {exec_status}\n"
+            f"**Passed Test Cases**: {passed}/{total}\n"
             f"**Time Complexity**: {ai_res.get('complexity', {}).get('time', 'N/A')}\n"
             f"**Space Complexity**: {ai_res.get('complexity', {}).get('space', 'N/A')}\n\n"
             f"### Review Feedback\n{ai_res.get('feedback')}"
         )
 
         if interview_question:
-            # Update the existing placeholder question
             interview_question.candidate_answer = f"```\n{schema.code}\n```"
             interview_question.score = submission.score
             interview_question.evaluator_feedback = feedback_summary
             interview_question.evaluation_metadata = {
-                "sandbox_metrics": sandbox_res,
+                "sandbox_metrics": {"status": exec_status, "passed": passed, "total": total},
                 "ai_breakdown": ai_res
             }
         else:
-            # Fallback if somehow there was no active coding question placeholder
             interview_question = InterviewQuestion(
                 interview_id=interview_id,
                 round_type=RoundType.CODING,
-                question_text=question.description,
+                question_text=question_description,
                 candidate_answer=f"```\n{schema.code}\n```",
                 score=submission.score,
                 evaluator_feedback=feedback_summary,
                 evaluation_metadata={
-                    "sandbox_metrics": sandbox_res,
+                    "sandbox_metrics": {"status": exec_status, "passed": passed, "total": total},
                     "ai_breakdown": ai_res
                 },
                 question_index=1
             )
             db.add(interview_question)
 
-        # Advance interview state manually for coding round completion
+        # Mark coding round as complete so orchestrator advances to next round
         interview.current_round_question_count = interview.current_round_question_limit
+        interview.session_metadata = {
+            **(interview.session_metadata or {}),
+            "coding_submitted": True,
+        }
+
         await db.flush()
         await db.refresh(submission)
 

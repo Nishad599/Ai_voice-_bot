@@ -51,11 +51,12 @@ class ScoringService:
                 hr_scores.append(q.score)
 
             # Accumulate communication analysis clarity rating if available
-            comm_analysis = q.evaluation_metadata.get("communication_analysis")
-            if comm_analysis:
+            # The LLM outputs 'analysis' which is saved directly as evaluation_metadata
+            comm_analysis = q.evaluation_metadata
+            if comm_analysis and "clarity" in comm_analysis:
                 # scale clarity rating (1-5) to 0-10 scale
-                clarity = float(comm_analysis.get("clarity_rating", 5.0)) * 2.0
-                confidence = float(comm_analysis.get("confidence_rating", 5.0)) * 2.0
+                clarity = float(comm_analysis.get("clarity", 5.0)) * 2.0
+                confidence = float(comm_analysis.get("confidence", 5.0)) * 2.0
                 comm_scores.append((clarity + confidence) / 2.0)
 
         # 3. Calculate category averages
